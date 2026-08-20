@@ -207,6 +207,12 @@ pub enum Constant {
         bootstrap_method_attr_index: ConstantPoolIndex,
         name_and_type_index: ConstantPoolIndex,
     },
+    Dynamic {
+        bootstrap_method_attr_index: ConstantPoolIndex,
+        name_and_type_index: ConstantPoolIndex,
+    },
+    Module(ConstantPoolIndex),
+    Package(ConstantPoolIndex),
     Unknown(u8),
     Placeholder,
 }
@@ -272,6 +278,16 @@ impl Debug for Constant {
                 .field("bootstrap_method_attr_index", bootstrap_method_attr_index)
                 .field("name_and_type_index", name_and_type_index)
                 .finish(),
+            Self::Dynamic {
+                bootstrap_method_attr_index,
+                name_and_type_index,
+            } => f
+                .debug_struct("Dynamic")
+                .field("bootstrap_method_attr_index", bootstrap_method_attr_index)
+                .field("name_and_type_index", name_and_type_index)
+                .finish(),
+            Self::Module(arg0) => f.debug_tuple("Module").field(arg0).finish(),
+            Self::Package(arg0) => f.debug_tuple("Package").field(arg0).finish(),
             Self::Unknown(arg0) => f.debug_tuple("Unknown").field(arg0).finish(),
             Self::Placeholder => write!(f, "Placeholder"),
         }

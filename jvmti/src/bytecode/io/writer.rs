@@ -99,6 +99,15 @@ impl<'a> ClassWriter<'a> {
                 .write_u8(18)
                 .and(self.write_u16(m_idx.idx as u16))
                 .and(self.write_u16(n_idx.idx as u16)),
+            &Constant::Dynamic {
+                bootstrap_method_attr_index: ref m_idx,
+                name_and_type_index: ref n_idx,
+            } => self
+                .write_u8(17)
+                .and(self.write_u16(m_idx.idx as u16))
+                .and(self.write_u16(n_idx.idx as u16)),
+            &Constant::Module(ref idx) => self.write_u8(19).and(self.write_u16(idx.idx as u16)),
+            &Constant::Package(ref idx) => self.write_u8(20).and(self.write_u16(idx.idx as u16)),
             &Constant::Placeholder => Ok(0),
             _ => Err(Error::new(
                 ErrorKind::InvalidData,

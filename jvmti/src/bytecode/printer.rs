@@ -70,6 +70,9 @@ impl ClassfilePrinter {
             &Constant::MethodHandle { reference_kind: ref kind, reference_index: ref ri } => format!("MethodHandle       {} #{}", ClassfilePrinter::resolve_reference_kind(kind), ri.idx),
             &Constant::MethodType(ref cpi) => format!("MethodType         #{}", cpi.idx),
             &Constant::InvokeDynamic { bootstrap_method_attr_index: ref bi, name_and_type_index: ref ni } => format!("InvokeDynamic      #{}.{}", bi.idx, ClassfilePrinter::resolve_name_and_type(ni, pool)),
+            &Constant::Dynamic { bootstrap_method_attr_index: ref bi, name_and_type_index: ref ni } => format!("Dynamic            #{}.{}", bi.idx, ClassfilePrinter::resolve_name_and_type(ni, pool)),
+            &Constant::Module(ref cpi) => format!("Module             #{} // {}", cpi.idx, ClassfilePrinter::resolve_utf8(cpi, pool)),
+            &Constant::Package(ref cpi) => format!("Package            #{} // {}", cpi.idx, ClassfilePrinter::resolve_utf8(cpi, pool)),
             &Constant::Unknown(value) => format!("Unknown constant        {}", value),
             &Constant::Placeholder => format!("Placeholder")
         }

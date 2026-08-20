@@ -46,6 +46,47 @@ mod tests {
         0x00, 0x00, // class attributes_count
     ];
 
+    fn modern_constant_pool_class() -> Classfile {
+        Classfile {
+            version: ClassfileVersion::new(65, 0),
+            constant_pool: ConstantPool::new(vec![
+                Constant::Placeholder,
+                Constant::Utf8(b"test/Modern".to_vec()),
+                Constant::Class(ConstantPoolIndex::new(1)),
+                Constant::Utf8(b"java/lang/Object".to_vec()),
+                Constant::Class(ConstantPoolIndex::new(3)),
+                Constant::Utf8(b"constantName".to_vec()),
+                Constant::Utf8(b"Ljava/lang/Object;".to_vec()),
+                Constant::NameAndType {
+                    name_index: ConstantPoolIndex::new(5),
+                    descriptor_index: ConstantPoolIndex::new(6),
+                },
+                Constant::Dynamic {
+                    bootstrap_method_attr_index: ConstantPoolIndex::new(0),
+                    name_and_type_index: ConstantPoolIndex::new(7),
+                },
+                Constant::Module(ConstantPoolIndex::new(1)),
+                Constant::Package(ConstantPoolIndex::new(1)),
+            ]),
+            access_flags: AccessFlags::of(0x0021),
+            this_class: ConstantPoolIndex::new(2),
+            super_class: ConstantPoolIndex::new(4),
+            interfaces: vec![], fields: vec![], methods: vec![], attributes: vec![],
+        }
+    }
+
+    #[test]
+    fn classfile_65_with_dynamic_module_and_package_constants_round_trips() {
+        let class = modern_constant_pool_class();
+        let mut bytes = Vec::new();
+        ClassWriter::new(&mut bytes).write_class(&class).unwrap();
+        let parsed = ClassReader::read_class(&mut Cursor::new(bytes)).unwrap();
+        assert_eq!(parsed.version, ClassfileVersion::new(65, 0));
+        assert!(matches!(parsed.constant_pool.constants[8], Constant::Dynamic { .. }));
+        assert!(matches!(parsed.constant_pool.constants[9], Constant::Module(_)));
+        assert!(matches!(parsed.constant_pool.constants[10], Constant::Package(_)));
+    }
+
     #[test]
     fn reader_parses_a_minimal_embedded_class() {
         let class = ClassReader::read_class(&mut Cursor::new(SIMPLE_CLASS))

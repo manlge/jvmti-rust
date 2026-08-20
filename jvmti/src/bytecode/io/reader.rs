@@ -144,10 +144,20 @@ impl ClassReader {
             Ok(16) => reader
                 .read_u16()
                 .map(|idx| Constant::MethodType(ConstantPoolIndex::new(idx as usize))),
+            Ok(17) => ClassReader::require_n(reader, 4, |mut r| Constant::Dynamic {
+                bootstrap_method_attr_index: ConstantPoolIndex::new(r.get_u16() as usize),
+                name_and_type_index: ConstantPoolIndex::new(r.get_u16() as usize),
+            }),
             Ok(18) => ClassReader::require_n(reader, 4, |mut r| Constant::InvokeDynamic {
                 bootstrap_method_attr_index: ConstantPoolIndex::new(r.get_u16() as usize),
                 name_and_type_index: ConstantPoolIndex::new(r.get_u16() as usize),
             }),
+            Ok(19) => reader
+                .read_u16()
+                .map(|idx| Constant::Module(ConstantPoolIndex::new(idx as usize))),
+            Ok(20) => reader
+                .read_u16()
+                .map(|idx| Constant::Package(ConstantPoolIndex::new(idx as usize))),
             Ok(tag) => Ok(Constant::Unknown(tag)),
             Err(err) => Err(err),
         }
