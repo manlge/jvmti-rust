@@ -6,10 +6,10 @@ mod tests {
     use jvmti::capabilities::Capabilities;
 
     #[test]
-    fn agent_capabilities_are_generated_with_capabilities_off() {
+    fn agent_capabilities_include_the_configured_defaults() {
         let caps = Capabilities::new();
         assert_eq!(false, caps.can_pop_frame);
-        assert_eq!(false, caps.can_redefine_classes);
+        assert_eq!(true, caps.can_redefine_classes);
         assert_eq!(false, caps.can_get_bytecodes);
         assert_eq!(false, caps.can_generate_monitor_events);
         assert_eq!(false, caps.can_generate_exception_events);
@@ -24,7 +24,7 @@ mod tests {
         let recaps = Capabilities::from_native(&native_caps);
 
         assert_eq!(true, recaps.can_pop_frame);
-        assert_eq!(false, recaps.can_redefine_classes);
+        assert_eq!(true, recaps.can_redefine_classes);
     }
 
     #[test]

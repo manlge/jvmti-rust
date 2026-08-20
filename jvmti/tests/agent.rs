@@ -5,6 +5,7 @@ mod tests {
 
     use jvmti::agent::Agent;
     use jvmti::emulator::JVMEmulator;
+    use jvmti::environment::Environment;
     use jvmti::runtime::MethodInvocationEvent;
     use jvmti::thread::Thread;
     use jvmti::version::VersionNumber;
@@ -79,7 +80,7 @@ mod tests {
     }
 
     #[allow(unused_variables)]
-    fn test_on_method_entry(event: MethodInvocationEvent) {
+    fn test_on_method_entry(env: Environment, event: MethodInvocationEvent) {
         // this is a callback method for testing purposes
     }
 

@@ -4,39 +4,67 @@ extern crate jvmti;
 mod tests {
 
     use jvmti::bytecode::*;
-    use std::fs::File;
     use std::io::{ Cursor, Read, Write, Error };
 
-    #[test]
-    fn test_read_simple() {
-        match File::open("Simple.class") {
-            Ok(mut file) => {
-                match ClassReader::read_class(&mut file) {
-                    Ok(class) => {
-                            assert!(true, format!("{:?}", class));
-                    },
-                    Err(err) => assert!(false, format!("{:?}", err))
-                }
+    const SIMPLE_CLASS: &[u8] = &[
+        0xCA, 0xFE, 0xBA, 0xBE, // magic
+        0x00, 0x00, 0x00, 0x34, // version 52.0
+        0x00, 0x05, // constant_pool_count
+        0x07, 0x00, 0x02, // #1 = Class #2
+        0x01, 0x00, 0x06, b'S', b'i', b'm', b'p', b'l', b'e', // #2 = Utf8 "Simple"
+        0x07, 0x00, 0x04, // #3 = Class #4
+        0x01, 0x00, 0x10, b'j', b'a', b'v', b'a', b'/', b'l', b'a', b'n', b'g', b'/', b'O', b'b', b'j', b'e', b'c', b't', // #4 = Utf8 "java/lang/Object"
+        0x00, 0x21, // access_flags (public, super)
+        0x00, 0x01, // this_class
+        0x00, 0x03, // super_class
+        0x00, 0x00, // interfaces_count
+        0x00, 0x00, // fields_count
+        0x00, 0x00, // methods_count
+        0x00, 0x00, // attributes_count
+    ];
 
-            },
-            Err(err) => assert!(false, format!("{:?}", err))
-        }
+    const ABSTRACT_METHOD_CLASS: &[u8] = &[
+        0xCA, 0xFE, 0xBA, 0xBE, // magic
+        0x00, 0x00, 0x00, 0x34, // version 52.0
+        0x00, 0x07, // constant_pool_count
+        0x07, 0x00, 0x02, // #1 = Class #2
+        0x01, 0x00, 0x04, b'T', b'e', b's', b't', // #2 = Utf8 "Test"
+        0x07, 0x00, 0x04, // #3 = Class #4
+        0x01, 0x00, 0x10, b'j', b'a', b'v', b'a', b'/', b'l', b'a', b'n', b'g', b'/', b'O', b'b', b'j', b'e', b'c', b't', // #4 = Utf8 "java/lang/Object"
+        0x01, 0x00, 0x03, b'r', b'u', b'n', // #5 = Utf8 "run"
+        0x01, 0x00, 0x03, b'(', b')', b'V', // #6 = Utf8 "()V"
+        0x04, 0x21, // access_flags (public, super, abstract)
+        0x00, 0x01, // this_class
+        0x00, 0x03, // super_class
+        0x00, 0x00, // interfaces_count
+        0x00, 0x00, // fields_count
+        0x00, 0x01, // methods_count
+        0x04, 0x01, // method access_flags (public, abstract)
+        0x00, 0x05, // method name_index
+        0x00, 0x06, // method descriptor_index
+        0x00, 0x00, // method attributes_count
+        0x00, 0x00, // class attributes_count
+    ];
+
+    #[test]
+    fn reader_parses_a_minimal_embedded_class() {
+        let class = ClassReader::read_class(&mut Cursor::new(SIMPLE_CLASS))
+            .expect("the embedded Simple class fixture must parse");
+
+        assert_eq!(52, class.version.major_version);
+        assert_eq!(5, class.constant_pool.cp_len());
+        assert!(class.methods.is_empty());
     }
 
     #[test]
-    fn test_read_test() {
-        match File::open("Test.class") {
-            Ok(mut file) => {
-                match ClassReader::read_class(&mut file) {
-                    Ok(class) => {
-                        assert!(true, format!("{:#?}", class.methods));
-                    },
-                    Err(err) => assert!(false, format!("{:?}", err))
-                }
+    fn reader_parses_method_metadata_from_an_embedded_class() {
+        let class = ClassReader::read_class(&mut Cursor::new(ABSTRACT_METHOD_CLASS))
+            .expect("the embedded Test class fixture must parse");
 
-            },
-            Err(err) => assert!(false, format!("{:?}", err))
-        }
+        assert_eq!(1, class.methods.len());
+        assert_eq!(0x0401, class.methods[0].access_flags.flags);
+        assert_eq!(Some("run".to_string()), class.constant_pool.get_utf8_string(5));
+        assert_eq!(Some("()V".to_string()), class.constant_pool.get_utf8_string(6));
     }
 
     #[test]

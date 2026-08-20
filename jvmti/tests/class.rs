@@ -45,7 +45,7 @@ mod tests {
 
     #[test]
     fn class_to_string_returns_the_fully_qualified_class_name() {
-        assert_eq!("so.blacklight.Test", Class::new(ClassId { native_id: ptr::null_mut() }, JavaType::Class("Lso/blacklight/Test;")).to_string());
-        assert_eq!("so.blacklight.Test$1", Class::new(ClassId { native_id: ptr::null_mut() }, JavaType::Class("Lso/blacklight/Test$1;")).to_string());
+        assert_eq!("so.blacklight.Test", Class::new(ClassId { native_id: ptr::null_mut() }, JavaType::Class("Lso/blacklight/Test;"), "Lso/blacklight/Test;".to_string()).to_string());
+        assert_eq!("so.blacklight.Test$1", Class::new(ClassId { native_id: ptr::null_mut() }, JavaType::Class("Lso/blacklight/Test$1;"), "Lso/blacklight/Test$1;".to_string()).to_string());
     }
 }

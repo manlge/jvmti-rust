@@ -18,14 +18,16 @@ mod tests {
     #[test]
     fn stringify_returns_the_stringified_content_if_its_a_valid_utf8_string() {
         let expected = "test";
-        let s: MutString = CString::new(expected).unwrap().as_ptr() as *mut i8;
+        let string = CString::new(expected).unwrap();
+        let s: MutString = string.as_ptr() as *mut i8;
         assert_eq!(expected, stringify(s));
     }
 
     #[test]
     fn stringify_returns_an_empty_string_if_the_input_was_an_empty_string() {
         let expected = "";
-        let s: MutString = CString::new(expected).unwrap().as_ptr() as *mut i8;
+        let string = CString::new(expected).unwrap();
+        let s: MutString = string.as_ptr() as *mut i8;
         assert_eq!(expected, stringify(s));
     }
 }
