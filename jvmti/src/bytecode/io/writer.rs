@@ -104,10 +104,17 @@ impl<'a> ClassWriter<'a> {
                 name_and_type_index: ref n_idx,
             } => self
                 .write_u8(17)
-                .and(self.write_u16(m_idx.idx as u16))
-                .and(self.write_u16(n_idx.idx as u16)),
-            &Constant::Module(ref idx) => self.write_u8(19).and(self.write_u16(idx.idx as u16)),
-            &Constant::Package(ref idx) => self.write_u8(20).and(self.write_u16(idx.idx as u16)),
+                .and_then(|tag_size| self.write_checked_constant_pool_index(m_idx)
+                    .and_then(|bootstrap_size| self.write_checked_constant_pool_index(n_idx)
+                        .map(|name_and_type_size| tag_size + bootstrap_size + name_and_type_size))),
+            &Constant::Module(ref idx) => self
+                .write_u8(19)
+                .and_then(|tag_size| self.write_checked_constant_pool_index(idx)
+                    .map(|index_size| tag_size + index_size)),
+            &Constant::Package(ref idx) => self
+                .write_u8(20)
+                .and_then(|tag_size| self.write_checked_constant_pool_index(idx)
+                    .map(|index_size| tag_size + index_size)),
             &Constant::Placeholder => Ok(0),
             _ => Err(Error::new(
                 ErrorKind::InvalidData,
@@ -125,6 +132,20 @@ impl<'a> ClassWriter<'a> {
         class_index: &ConstantPoolIndex,
     ) -> Result<usize, Error> {
         self.write_u16(class_index.idx as u16)
+    }
+
+    fn write_checked_constant_pool_index(
+        &mut self,
+        constant_index: &ConstantPoolIndex,
+    ) -> Result<usize, Error> {
+        if constant_index.idx > u16::MAX as usize {
+            Err(Error::new(
+                ErrorKind::InvalidInput,
+                "Constant pool index does not fit in u2",
+            ))
+        } else {
+            self.write_u16(constant_index.idx as u16)
+        }
     }
 
     fn write_interfaces(&mut self, ifs: &Vec<ConstantPoolIndex>) -> Result<usize, Error> {

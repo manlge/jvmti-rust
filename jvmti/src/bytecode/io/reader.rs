@@ -1056,9 +1056,9 @@ impl<'a> BlockReader<'a> {
     }
 
     pub fn read_n(&mut self, count: usize) -> Result<Vec<u8>, Error> {
-        let mut tmp: Vec<u8> = Vec::with_capacity(count);
+        let mut tmp: Vec<u8> = vec![0; count];
 
-        match self.source.take(count as u64).read_to_end(&mut tmp) {
+        match self.source.read_exact(&mut tmp) {
             Ok(_) => {
                 self.position += count;
                 Ok(tmp)

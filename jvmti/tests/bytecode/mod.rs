@@ -4,7 +4,7 @@ extern crate jvmti;
 mod tests {
 
     use jvmti::bytecode::*;
-    use std::io::{ Cursor, Read, Write, Error };
+    use std::io::{ Cursor, Read, Write, Error, ErrorKind };
 
     const SIMPLE_CLASS: &[u8] = &[
         0xCA, 0xFE, 0xBA, 0xBE, // magic
@@ -46,6 +46,54 @@ mod tests {
         0x00, 0x00, // class attributes_count
     ];
 
+    const MODERN_CONSTANT_POOL_CLASS: &[u8] = &[
+        0xCA, 0xFE, 0xBA, 0xBE, // magic
+        0x00, 0x00, 0x00, 0x41, // version 65.0
+        0x00, 0x0B, // constant_pool_count
+        0x01, 0x00, 0x0B, b't', b'e', b's', b't', b'/', b'M', b'o', b'd', b'e', b'r', b'n', // #1 = Utf8 "test/Modern"
+        0x07, 0x00, 0x01, // #2 = Class #1
+        0x01, 0x00, 0x10, b'j', b'a', b'v', b'a', b'/', b'l', b'a', b'n', b'g', b'/', b'O', b'b', b'j', b'e', b'c', b't', // #3 = Utf8 "java/lang/Object"
+        0x07, 0x00, 0x03, // #4 = Class #3
+        0x01, 0x00, 0x0C, b'c', b'o', b'n', b's', b't', b'a', b'n', b't', b'N', b'a', b'm', b'e', // #5 = Utf8 "constantName"
+        0x01, 0x00, 0x12, b'L', b'j', b'a', b'v', b'a', b'/', b'l', b'a', b'n', b'g', b'/', b'O', b'b', b'j', b'e', b'c', b't', b';', // #6 = Utf8 "Ljava/lang/Object;"
+        0x0C, 0x00, 0x05, 0x00, 0x06, // #7 = NameAndType #5:#6
+        0x11, 0x00, 0x00, 0x00, 0x07, // #8 = Dynamic #0:#7
+        0x13, 0x00, 0x01, // #9 = Module #1
+        0x14, 0x00, 0x01, // #10 = Package #1
+        0x00, 0x21, // access_flags
+        0x00, 0x02, // this_class
+        0x00, 0x04, // super_class
+        0x00, 0x00, // interfaces_count
+        0x00, 0x00, // fields_count
+        0x00, 0x00, // methods_count
+        0x00, 0x00, // attributes_count
+    ];
+
+    struct FailTagWriter {
+        fail_tag: u8,
+        failed: bool,
+        writes_after_failure: Vec<Vec<u8>>,
+    }
+
+    impl Write for FailTagWriter {
+        fn write(&mut self, bytes: &[u8]) -> Result<usize, Error> {
+            if !self.failed && bytes == &[self.fail_tag] {
+                self.failed = true;
+                return Err(Error::new(ErrorKind::Other, "tag write failed"));
+            }
+
+            if self.failed {
+                self.writes_after_failure.push(bytes.to_vec());
+            }
+
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> Result<(), Error> {
+            Ok(())
+        }
+    }
+
     fn modern_constant_pool_class() -> Classfile {
         Classfile {
             version: ClassfileVersion::new(65, 0),
@@ -80,7 +128,9 @@ mod tests {
         let class = modern_constant_pool_class();
         let mut bytes = Vec::new();
         ClassWriter::new(&mut bytes).write_class(&class).unwrap();
-        let parsed = ClassReader::read_class(&mut Cursor::new(bytes)).unwrap();
+        assert_eq!(MODERN_CONSTANT_POOL_CLASS, bytes.as_slice());
+
+        let parsed = ClassReader::read_class(&mut Cursor::new(MODERN_CONSTANT_POOL_CLASS)).unwrap();
         assert_eq!(parsed.version, ClassfileVersion::new(65, 0));
         assert_eq!(
             parsed.constant_pool.constants[8],
@@ -97,6 +147,56 @@ mod tests {
             parsed.constant_pool.constants[10],
             Constant::Package(ConstantPoolIndex::new(1))
         );
+    }
+
+    #[test]
+    fn writer_rejects_out_of_range_modern_constant_indices() {
+        let mut dynamic_bootstrap = modern_constant_pool_class();
+        dynamic_bootstrap.constant_pool.constants[8] = Constant::Dynamic {
+            bootstrap_method_attr_index: ConstantPoolIndex::new(0x1_0000),
+            name_and_type_index: ConstantPoolIndex::new(7),
+        };
+        let mut bytes = Vec::new();
+        let error = ClassWriter::new(&mut bytes).write_class(&dynamic_bootstrap).unwrap_err();
+        assert_eq!(ErrorKind::InvalidInput, error.kind());
+
+        let mut dynamic_name_and_type = modern_constant_pool_class();
+        dynamic_name_and_type.constant_pool.constants[8] = Constant::Dynamic {
+            bootstrap_method_attr_index: ConstantPoolIndex::new(0),
+            name_and_type_index: ConstantPoolIndex::new(0x1_0000),
+        };
+        let mut bytes = Vec::new();
+        let error = ClassWriter::new(&mut bytes).write_class(&dynamic_name_and_type).unwrap_err();
+        assert_eq!(ErrorKind::InvalidInput, error.kind());
+
+        let mut module = modern_constant_pool_class();
+        module.constant_pool.constants[9] = Constant::Module(ConstantPoolIndex::new(0x1_0000));
+        let mut bytes = Vec::new();
+        let error = ClassWriter::new(&mut bytes).write_class(&module).unwrap_err();
+        assert_eq!(ErrorKind::InvalidInput, error.kind());
+
+        let mut package = modern_constant_pool_class();
+        package.constant_pool.constants[10] = Constant::Package(ConstantPoolIndex::new(0x1_0000));
+        let mut bytes = Vec::new();
+        let error = ClassWriter::new(&mut bytes).write_class(&package).unwrap_err();
+        assert_eq!(ErrorKind::InvalidInput, error.kind());
+    }
+
+    #[test]
+    fn modern_constant_writers_stop_after_a_tag_write_failure() {
+        for tag in vec![17, 19, 20] {
+            let mut target = FailTagWriter {
+                fail_tag: tag,
+                failed: false,
+                writes_after_failure: vec![],
+            };
+            let error = ClassWriter::new(&mut target)
+                .write_class(&modern_constant_pool_class())
+                .unwrap_err();
+
+            assert_eq!(ErrorKind::Other, error.kind());
+            assert_eq!(vec![0x00, 0x21], target.writes_after_failure[0]);
+        }
     }
 
     #[test]
@@ -135,6 +235,10 @@ mod tests {
         let r3 = reader.read_u8();
         assert_eq!(9, r3.ok().unwrap());
         assert!(reader.read_u8().is_err());
+
+        let mut cursor = Cursor::new(vec![ 1 ]);
+        let mut reader = BlockReader::new(&mut cursor);
+        assert_eq!(ErrorKind::UnexpectedEof, reader.read_n(2).unwrap_err().kind());
     }
 
     #[test]
