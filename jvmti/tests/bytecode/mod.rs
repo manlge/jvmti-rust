@@ -82,9 +82,21 @@ mod tests {
         ClassWriter::new(&mut bytes).write_class(&class).unwrap();
         let parsed = ClassReader::read_class(&mut Cursor::new(bytes)).unwrap();
         assert_eq!(parsed.version, ClassfileVersion::new(65, 0));
-        assert!(matches!(parsed.constant_pool.constants[8], Constant::Dynamic { .. }));
-        assert!(matches!(parsed.constant_pool.constants[9], Constant::Module(_)));
-        assert!(matches!(parsed.constant_pool.constants[10], Constant::Package(_)));
+        assert_eq!(
+            parsed.constant_pool.constants[8],
+            Constant::Dynamic {
+                bootstrap_method_attr_index: ConstantPoolIndex::new(0),
+                name_and_type_index: ConstantPoolIndex::new(7),
+            }
+        );
+        assert_eq!(
+            parsed.constant_pool.constants[9],
+            Constant::Module(ConstantPoolIndex::new(1))
+        );
+        assert_eq!(
+            parsed.constant_pool.constants[10],
+            Constant::Package(ConstantPoolIndex::new(1))
+        );
     }
 
     #[test]
