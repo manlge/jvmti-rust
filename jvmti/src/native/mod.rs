@@ -302,7 +302,11 @@ pub mod jvmti_native {
     pub type ssize_t = __darwin_ssize_t;
     pub type __gnuc_va_list = __builtin_va_list;
     pub type jint = c_int;
-    pub type jlong = c_long;
+    // JNI specifies jlong as a signed 64-bit integer; C long is only 32-bit on Windows x64.
+    pub type jlong = c_longlong;
+    // These compile-time assertions are checked even by cross-target --no-run builds.
+    const _: [(); 4] = [(); ::std::mem::size_of::<jint>()];
+    const _: [(); 8] = [(); ::std::mem::size_of::<jlong>()];
     pub type jbyte = c_char;
     pub type jboolean = c_uchar;
     pub type jchar = c_ushort;
@@ -4109,5 +4113,16 @@ pub mod jvmti_native {
         pub fn Agent_OnAttach(vm: *mut JavaVM, options: *mut c_char, reserved: *mut c_void)
             -> jint;
         //pub fn Agent_OnUnload(vm: *mut JavaVM) -> ();
+    }
+}
+
+#[cfg(test)]
+mod jni_abi_tests {
+    use super::jvmti_native::{jint, jlong};
+
+    #[test]
+    fn jni_integer_aliases_have_specified_widths() {
+        assert_eq!(std::mem::size_of::<jint>(), 4);
+        assert_eq!(std::mem::size_of::<jlong>(), 8);
     }
 }
